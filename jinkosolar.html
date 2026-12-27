@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEARCH PRODUCT SN/组件查询</title>
+  <link rel="icon" type="image/svg+xml" href="https://cs.jinkosolar.com/app/favicon.ico" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    body {
+      background-color: #ffffff;
+      color: #333333;
+      min-height: 100vh;
+    }
+
+    /* Header / Navbar */
+    .header {
+      height: 64px;
+      padding: 0 9%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #ffffff;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .logo img {
+      height: 36px;
+      width: auto;
+      display: block;
+    }
+
+    .login-btn {
+      padding: 7px 22px;
+      border: 1px solid #e0e0e0;
+      background-color: #ffffff;
+      color: #333333;
+      font-size: 13px;
+      font-weight: 400;
+      border-radius: 2px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .login-btn:hover {
+      border-color: #218f40;
+      color: #218f40;
+    }
+
+    /* Hero Banner */
+    .banner {
+      position: relative;
+      height: 215px;
+      background:
+        linear-gradient(rgba(96, 118, 146, 0.45), rgba(107, 128, 154, 0.5)),
+        url("https://cs.jinkosolar.com/app/assets/welcome-DbbYYjx7.svg") center / cover no-repeat;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 52px;
+      overflow: hidden;
+    }
+
+    .banner-title {
+      position: relative;
+      color: #ffffff;
+      font-size: 28px;
+      font-weight: 400;
+      letter-spacing: 0.5px;
+      padding-bottom: 10px;
+      border-bottom: 3px solid #ffffff;
+      z-index: 1;
+    }
+
+    /* Overlapping White Card */
+    .card {
+      position: relative;
+      z-index: 2;
+      width: min(650px, 92%);
+      margin: -52px auto 60px;
+      background-color: #ffffff;
+      padding: 34px 48px 50px;
+    }
+
+    .intro-en {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #333333;
+      text-indent: 24px;
+      margin-bottom: 10px;
+    }
+
+    .intro-zh {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #333333;
+      text-indent: 24px;
+      margin-bottom: 28px;
+    }
+
+    /* Barcode sample image */
+    .tip-pic-wrap {
+      width: 100%;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .tip-pic {
+      width: 100%;
+      max-height: 120px;
+      object-fit: cover;
+      border-radius: 2px;
+      display: block;
+    }
+
+    /* Underline Form Fields */
+    .field {
+      position: relative;
+      border-bottom: 1px solid #dcdfe6;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+    }
+
+    .field select,
+    .field input {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      padding: 14px 4px;
+      font-size: 14px;
+      color: #333333;
+      appearance: none;
+    }
+
+    .field select:invalid,
+    .field input::placeholder {
+      color: #b5b9c0;
+    }
+
+    .select-arrow {
+      position: absolute;
+      right: 12px;
+      width: 8px;
+      height: 8px;
+      border-right: 1.5px solid #c0c4cc;
+      border-bottom: 1.5px solid #c0c4cc;
+      transform: rotate(45deg);
+      pointer-events: none;
+      margin-top: -4px;
+    }
+
+    .captcha-code {
+      padding: 6px 14px;
+      font-size: 15px;
+      color: #222222;
+      letter-spacing: 1px;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    /* Buttons */
+    .btn-wrap {
+      margin-top: 42px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .action-btn {
+      width: 126px;
+      height: 44px;
+      border: none;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #278846 0%, #64b196 100%);
+      color: #ffffff;
+      font-size: 15px;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .action-btn:hover {
+      opacity: 0.92;
+    }
+
+    /* Error message */
+    .message {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 13px;
+      color: #d93025;
+      min-height: 18px;
+    }
+
+    /* Results View */
+    .hidden {
+      display: none;
+    }
+
+    .result-intro {
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #333333;
+      text-indent: 24px;
+      margin-bottom: 14px;
+    }
+
+    .details-list {
+      margin-top: 38px;
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 2px;
+      border-bottom: 1px solid #d9dce2;
+      font-size: 13.5px;
+      gap: 16px;
+    }
+
+    .detail-label {
+      color: #606266;
+    }
+
+    .detail-value {
+      color: #222222;
+      text-align: right;
+      word-break: break-all;
+    }
+
+    .demo-note {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 12px;
+      color: #8c939d;
+    }
+
+    @media (max-width: 600px) {
+      .header {
+        padding: 0 5%;
+      }
+      .card {
+        padding: 26px 22px 38px;
+      }
+      .banner-title {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <a href="#" class="logo" aria-label="JinKO Solar">
+      <img
+        src="https://cs.jinkosolar.com/app/jinko-solar-logo-full.svg"
+        alt="JinKO Solar"
+      />
+    </a>
+    <a
+      href="https://cs.jinkosolar.com/app/index.html"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="login-btn"
+    >Login</a>
+  </header>
+
+  <section class="banner">
+    <h1 class="banner-title">SEARCH PRODUCT SN/组件查询</h1>
+  </section>
+
+  <main class="card">
+    <!-- FORM VIEW -->
+    <div id="formView">
+      <p class="intro-en">
+        Dear users, you can identify the authenticity of the product by entering the module's serial number.
+      </p>
+      <p class="intro-zh">
+        尊敬的用户，您可以通过输入从产品信息处获取的组件条码，对产品进行真伪辨识
+      </p>
+
+      <div class="tip-pic-wrap" aria-hidden="true">
+        <img
+          src="https://cs.jinkosolar.com/app/assets/tipPIC-BKtbCB82.jpg"
+          alt="Serial number barcode example"
+          class="tip-pic"
+        />
+      </div>
+
+      <form id="verifyForm">
+        <div class="field">
+          <select id="country" required>
+            <option value="" disabled selected>Please select your country/请选择所在国家</option>
+            <option value="Pakistan">Pakistan</option>
+          </select>
+          <span class="select-arrow"></span>
+        </div>
+
+        <div class="field">
+          <input
+            type="text"
+            id="serialNumber"
+            inputmode="numeric"
+            pattern="\d+"
+            title="Please enter digits only (0-9)"
+            placeholder="Please scan or enter the SN/请扫描或输入组件条码"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <input
+            type="text"
+            id="codeInput"
+            placeholder="Please enter the verification code/请输入验证码"
+            maxlength="4"
+            required
+          />
+          <span class="captcha-code" id="captchaCode" title="Click to refresh">4534</span>
+        </div>
+
+        <div class="btn-wrap">
+          <button type="submit" class="action-btn">Verify/查询</button>
+        </div>
+
+        <div class="message" id="errorMsg" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <!-- RESULT VIEW -->
+    <div id="resultView" class="hidden">
+      <p class="result-intro">
+        Dear users, you can identify the authenticity of the product by entering the module's serial number.
+      </p>
+      <p class="result-intro" id="warrantyText"></p>
+
+      <div class="details-list">
+        <div class="detail-row">
+          <span class="detail-label">Country Entered</span>
+          <span class="detail-value" id="resCountryEntered"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Sales Destination</span>
+          <span class="detail-value" id="resSalesDest"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Importer Name</span>
+          <span class="detail-value" id="resImporter"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Production Date</span>
+          <span class="detail-value" id="resProdDate"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Delivery Date</span>
+          <span class="detail-value" id="resDelivDate"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">SN</span>
+          <span class="detail-value" id="resSN"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Product</span>
+          <span class="detail-value" id="resProduct"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Level</span>
+          <span class="detail-value" id="resLevel"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Result</span>
+          <span class="detail-value" id="resResult"></span>
+        </div>
+      </div>
+      <div class="btn-wrap">
+        <button type="button" class="action-btn" id="backBtn">Back</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const DEMO_RECORDS = {
+      "2024050500123456": {
+        salesDestination: "Pakistan",
+        importerName: "N.M IMPEX (PVT) LTD",
+        productionDate: "2024-05-05",
+        deliveryDate: "2024-05-28",
+        product: "JKM585N-72HL4-BDV",
+        level: "Class A",
+        result: "Jinko Product"
+      }
+    };
+
+    const formView = document.getElementById("formView");
+    const resultView = document.getElementById("resultView");
+    const captchaEl = document.getElementById("captchaCode");
+    const countrySelect = document.getElementById("country");
+    const snInput = document.getElementById("serialNumber");
+    const codeInput = document.getElementById("codeInput");
+    const form = document.getElementById("verifyForm");
+    const errorMsg = document.getElementById("errorMsg");
+    const backBtn = document.getElementById("backBtn");
+
+    function refreshCaptcha() {
+      captchaEl.textContent = Math.floor(1000 + Math.random() * 9000).toString();
+    }
+
+    captchaEl.addEventListener("click", refreshCaptcha);
+
+    countrySelect.addEventListener("change", refreshCaptcha);
+
+    snInput.addEventListener("input", () => {
+      snInput.value = snInput.value.replace(/\D/g, "");
+    });
+    snInput.addEventListener("change", refreshCaptcha);
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const country = countrySelect.value;
+      const sn = snInput.value.trim();
+      const enteredCode = codeInput.value.trim();
+      const expectedCode = captchaEl.textContent.trim();
+
+      if (!/^\d+$/.test(sn)) {
+        errorMsg.textContent = "Serial number must contain digits only.";
+        snInput.focus();
+        return;
+      }
+
+      if (enteredCode !== expectedCode) {
+        errorMsg.textContent = "Verification code does not match. A new code has been generated.";
+        codeInput.value = "";
+        refreshCaptcha();
+        return;
+      }
+
+      errorMsg.textContent = "";
+
+      const record = DEMO_RECORDS[sn] || {
+        salesDestination: country,
+        importerName: "Jinko Solar PVT LTD",
+        productionDate: "2026-03-15",
+        deliveryDate: "2026-04-04",
+        product: "JKM585N-72HL4-BDV",
+        level: "A+ Grade",
+        result: "Jinko Product"
+      };
+
+      document.getElementById("warrantyText").textContent =
+        `The product(s) in association with the serial number(s) you inquired about are eligible for Jinko Solar's warranty and after-sales services within the ${country} and the sales region this country located. Beyond this area, the warranty and after-sales service will not be available.`;
+
+      document.getElementById("resCountryEntered").textContent = country;
+      document.getElementById("resSalesDest").textContent = record.salesDestination;
+      document.getElementById("resImporter").textContent = record.importerName;
+      document.getElementById("resProdDate").textContent = record.productionDate;
+      document.getElementById("resDelivDate").textContent = record.deliveryDate;
+      document.getElementById("resSN").textContent = sn;
+      document.getElementById("resProduct").textContent = record.product;
+      document.getElementById("resLevel").textContent = record.level;
+      document.getElementById("resResult").textContent = record.result;
+
+      formView.classList.add("hidden");
+      resultView.classList.remove("hidden");
+    });
+
+    backBtn.addEventListener("click", () => {
+      resultView.classList.add("hidden");
+      formView.classList.remove("hidden");
+      codeInput.value = "";
+      refreshCaptcha();
+    });
+  </script>
+</body>
+</html>
