@@ -306,14 +306,16 @@
 
         <div class="field">
           <input
-            type="text"
-            id="serialNumber"
-            inputmode="numeric"
-            pattern="\d+"
-            title="Please enter digits only (0-9)"
-            placeholder="Please scan or enter the SN/请扫描或输入组件条码"
-            required
-          />
+  type="text"
+  id="serialNumber"
+  inputmode="numeric"
+  pattern="\d{12,20}"
+  minlength="12"
+  maxlength="20"
+  title="Serial number must contain 12 to 20 digits."
+  placeholder="Please scan or enter the SN/请扫描或输入组件条码"
+  required
+/>
         </div>
 
         <div class="field">
@@ -429,11 +431,11 @@
       const enteredCode = codeInput.value.trim();
       const expectedCode = captchaEl.textContent.trim();
 
-      if (!/^\d+$/.test(sn)) {
-        errorMsg.textContent = "Serial number must contain digits only.";
-        snInput.focus();
-        return;
-      }
+      if (!/^\d{12,20}$/.test(sn)) {
+  errorMsg.textContent = "Serial number must contain 12 to 20 digits.";
+  snInput.focus();
+  return;
+}
 
       if (enteredCode !== expectedCode) {
         errorMsg.textContent = "Verification code does not match. A new code has been generated.";
