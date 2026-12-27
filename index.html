@@ -308,11 +308,11 @@
           <input
   type="text"
   id="serialNumber"
-  inputmode="numeric"
-  pattern="\d{12,20}"
-  minlength="12"
+  inputmode="text"
+  pattern="[A-Za-z0-9]{10,20}"
+  minlength="10"
   maxlength="20"
-  title="Serial number must contain 12 to 20 digits."
+  title="Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols)."
   placeholder="Please scan or enter the SN/请扫描或输入组件条码"
   required
 />
@@ -420,7 +420,7 @@
     countrySelect.addEventListener("change", refreshCaptcha);
 
     snInput.addEventListener("input", () => {
-      snInput.value = snInput.value.replace(/\D/g, "");
+      snInput.value = snInput.value.replace(/[^A-Za-z0-9]/g, "");
     });
     snInput.addEventListener("change", refreshCaptcha);
 
@@ -431,8 +431,8 @@
       const enteredCode = codeInput.value.trim();
       const expectedCode = captchaEl.textContent.trim();
 
-      if (!/^\d{12,20}$/.test(sn)) {
-  errorMsg.textContent = "Serial number must contain 12 to 20 digits.";
+      if (!/^[A-Za-z0-9]{10,20}$/.test(sn)) {
+  errorMsg.textContent = "Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols).";
   snInput.focus();
   return;
 }
