@@ -87,6 +87,67 @@
       margin: -52px auto 60px;
       background-color: #ffffff;
       padding: 34px 48px 50px;
+      overflow: hidden;
+    }
+
+    /* Translucent White Loading Overlay + 4-Dot Green Spinner */
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(255, 255, 255, 0.72);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: wait;
+    }
+
+    .loading-overlay.hidden {
+      display: none;
+    }
+
+    .dot-spinner {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      animation: dot-rotate 1.2s linear infinite;
+    }
+
+    .dot-spinner span {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #2e8b4e;
+    }
+
+    .dot-spinner span:nth-child(1) {
+      top: 0;
+      left: 12px;
+      opacity: 1;
+    }
+
+    .dot-spinner span:nth-child(2) {
+      top: 12px;
+      right: 0;
+      opacity: 0.8;
+    }
+
+    .dot-spinner span:nth-child(3) {
+      bottom: 0;
+      left: 12px;
+      opacity: 0.6;
+    }
+
+    .dot-spinner span:nth-child(4) {
+      top: 12px;
+      left: 0;
+      opacity: 0.4;
+    }
+
+    @keyframes dot-rotate {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
     }
 
     .intro-en {
@@ -192,8 +253,8 @@
     }
 
     .action-btn:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
+      opacity: 0.45;
+      cursor: wait;
     }
 
     /* Error message */
@@ -205,87 +266,35 @@
       min-height: 18px;
     }
 
-    /* Live Processing Box */
-    .processing-box {
-      margin-top: 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .spinner {
-      width: 26px;
-      height: 26px;
-      border: 3px solid #e4ece6;
-      border-top-color: #278846;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .processing-status {
-      font-size: 13px;
-      color: #278846;
-      font-weight: 500;
-      min-height: 18px;
-    }
-
-    .progress-track {
-      width: 100%;
-      max-width: 300px;
-      height: 4px;
-      background-color: #e4ece6;
-      border-radius: 99px;
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #278846, #64b196);
-      border-radius: 99px;
-      transition: width 0.1s linear;
-    }
-
     /* Results View */
     .hidden {
       display: none;
     }
 
-    .result-intro {
-      font-size: 13.5px;
-      line-height: 1.7;
-      color: #333333;
-      text-indent: 24px;
-      margin-bottom: 14px;
-    }
-
     .details-list {
-      margin-top: 38px;
+      margin-top: 6px;
     }
 
     .detail-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 2px;
-      border-bottom: 1px solid #d9dce2;
-      font-size: 13.5px;
+      padding: 15px 4px;
+      border-bottom: 1px dashed #e0e3e8;
+      font-size: 15px;
       gap: 16px;
     }
 
     .detail-label {
-      color: #606266;
+      color: #666666;
+      font-weight: 400;
     }
 
     .detail-value {
-      color: #222222;
+      color: #111111;
       text-align: right;
       word-break: break-all;
+      font-weight: 400;
     }
 
     @media (max-width: 600px) {
@@ -293,10 +302,14 @@
         padding: 0 5%;
       }
       .card {
-        padding: 26px 22px 38px;
+        padding: 20px 18px 38px;
       }
       .banner-title {
         font-size: 22px;
+      }
+      .detail-row {
+        font-size: 14px;
+        padding: 14px 2px;
       }
     }
   </style>
@@ -321,7 +334,17 @@
     <h1 class="banner-title">SEARCH PRODUCT SN/组件查询</h1>
   </section>
 
-  <main class="card">
+  <main class="card" id="card">
+    <!-- 4-Dot Green Loading Overlay -->
+    <div class="loading-overlay hidden" id="loadingOverlay" aria-label="Loading">
+      <div class="dot-spinner">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+    </div>
+
     <!-- FORM VIEW -->
     <div id="formView">
       <p class="intro-en">
@@ -353,10 +376,10 @@
             type="text"
             id="serialNumber"
             inputmode="text"
-            pattern="[A-Za-z0-9]{10,20}"
+            pattern="[A-Za-z0-9]{10,25}"
             minlength="10"
-            maxlength="20"
-            title="Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols)."
+            maxlength="25"
+            title="Serial number must contain 10 to 25 letters and/or digits (no spaces or symbols)."
             placeholder="Please scan or enter the SN/请扫描或输入组件条码"
             required
           />
@@ -378,26 +401,13 @@
         </div>
 
         <div class="message" id="errorMsg" role="status" aria-live="polite"></div>
-
-        <!-- Live Processing Indicator -->
-        <div class="processing-box hidden" id="processingBox" aria-live="polite">
-          <div class="spinner" aria-hidden="true"></div>
-          <div class="processing-status" id="processingStatus">Connecting to verification server...</div>
-          <div class="progress-track">
-            <div class="progress-fill" id="progressFill"></div>
-          </div>
-        </div>
       </form>
     </div>
 
-    <!-- RESULT VIEW -->
+    <!-- RESULT VIEW (Bilingual English + Chinese Layout) -->
     <div id="resultView" class="hidden">
-      <p class="result-intro">
-        Dear users, you can identify the authenticity of the product by entering the module's serial number.
-      </p>
-      <p class="result-intro" id="warrantyText"></p>
-
       <div class="details-list">
+        <!-- English Section -->
         <div class="detail-row">
           <span class="detail-label">Country Entered</span>
           <span class="detail-value" id="resCountryEntered"></span>
@@ -434,7 +444,46 @@
           <span class="detail-label">Result</span>
           <span class="detail-value" id="resResult"></span>
         </div>
+
+        <!-- Chinese Section -->
+        <div class="detail-row">
+          <span class="detail-label">输入国家</span>
+          <span class="detail-value" id="resZhCountryEntered"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">销往国家</span>
+          <span class="detail-value" id="resZhSalesDest"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">客户名称</span>
+          <span class="detail-value" id="resZhImporter"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">生产日期</span>
+          <span class="detail-value" id="resZhProdDate"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">发货日期</span>
+          <span class="detail-value" id="resZhDelivDate"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">组件条码</span>
+          <span class="detail-value" id="resZhSN"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">组件型号</span>
+          <span class="detail-value" id="resZhProduct"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">组件等级</span>
+          <span class="detail-value" id="resZhLevel"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">查询结果</span>
+          <span class="detail-value" id="resZhResult"></span>
+        </div>
       </div>
+
       <div class="btn-wrap">
         <button type="button" class="action-btn" id="backBtn">Back</button>
       </div>
@@ -442,26 +491,40 @@
   </main>
 
   <script>
+    const COUNTRY_ZH_MAP = {
+      "Pakistan": "巴基斯坦"
+    };
+
     const DEMO_RECORDS = {
+      "E3FXK226G017516156015012": {
+        salesDestination: "Pakistan",
+        salesDestinationZh: "巴基斯坦",
+        importerName: "Mesol (Pvt) Ltd",
+        productionDate: "2026-07-01",
+        deliveryDate: "2026-08-12",
+        product: "JKM585N-72HL4-BDV",
+        level: "Class A",
+        levelZh: "A级",
+        result: "Jinko Product",
+        resultZh: "晶科出品"
+      },
       "2024050500123456": {
         salesDestination: "Pakistan",
+        salesDestinationZh: "巴基斯坦",
         importerName: "N.M IMPEX (PVT) LTD",
         productionDate: "2024-05-05",
         deliveryDate: "2024-05-28",
         product: "JKM585N-72HL4-BDV",
         level: "Class A",
-        result: "Jinko Product"
+        levelZh: "A级",
+        result: "Jinko Product",
+        resultZh: "晶科出品"
       }
     };
 
-    const VERIFY_DELAY_MS = 5000;
-    const PROCESSING_STEPS = [
-      "Connecting to verification server...",
-      "Checking serial number database...",
-      "Validating warranty region...",
-      "Retrieving product details..."
-    ];
+    const VERIFY_DELAY_MS = 10000;
 
+    const loadingOverlay = document.getElementById("loadingOverlay");
     const formView = document.getElementById("formView");
     const resultView = document.getElementById("resultView");
     const captchaEl = document.getElementById("captchaCode");
@@ -471,36 +534,20 @@
     const form = document.getElementById("verifyForm");
     const submitBtn = document.getElementById("submitBtn");
     const errorMsg = document.getElementById("errorMsg");
-    const processingBox = document.getElementById("processingBox");
-    const processingStatus = document.getElementById("processingStatus");
-    const progressFill = document.getElementById("progressFill");
     const backBtn = document.getElementById("backBtn");
 
     let verifyTimer = null;
-    let progressInterval = null;
 
     function refreshCaptcha() {
       captchaEl.textContent = Math.floor(1000 + Math.random() * 9000).toString();
     }
 
     function setLoadingState(isLoading) {
+      loadingOverlay.classList.toggle("hidden", !isLoading);
       submitBtn.disabled = isLoading;
       countrySelect.disabled = isLoading;
       snInput.disabled = isLoading;
       codeInput.disabled = isLoading;
-      submitBtn.textContent = isLoading ? "Processing..." : "Verify/查询";
-      processingBox.classList.toggle("hidden", !isLoading);
-    }
-
-    function clearTimers() {
-      if (verifyTimer) {
-        clearTimeout(verifyTimer);
-        verifyTimer = null;
-      }
-      if (progressInterval) {
-        clearInterval(progressInterval);
-        progressInterval = null;
-      }
     }
 
     captchaEl.addEventListener("click", refreshCaptcha);
@@ -516,12 +563,13 @@
       if (verifyTimer) return;
 
       const country = countrySelect.value;
+      const countryZh = COUNTRY_ZH_MAP[country] || country;
       const sn = snInput.value.trim();
       const enteredCode = codeInput.value.trim();
       const expectedCode = captchaEl.textContent.trim();
 
-      if (!/^[A-Za-z0-9]{10,20}$/.test(sn)) {
-        errorMsg.textContent = "Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols).";
+      if (!/^[A-Za-z0-9]{10,25}$/.test(sn)) {
+        errorMsg.textContent = "Serial number must contain 10 to 25 letters and/or digits (no spaces or symbols).";
         snInput.focus();
         return;
       }
@@ -534,41 +582,26 @@
       }
 
       errorMsg.textContent = "";
-      progressFill.style.width = "0%";
-      processingStatus.textContent = PROCESSING_STEPS[0];
       setLoadingState(true);
 
-      const startTime = Date.now();
-      progressInterval = setInterval(() => {
-        const elapsed = Date.now() - startTime;
-        const pct = Math.min(100, (elapsed / VERIFY_DELAY_MS) * 100);
-        progressFill.style.width = `${pct}%`;
-
-        const stepIndex = Math.min(
-          PROCESSING_STEPS.length - 1,
-          Math.floor((elapsed / VERIFY_DELAY_MS) * PROCESSING_STEPS.length)
-        );
-        processingStatus.textContent = PROCESSING_STEPS[stepIndex];
-      }, 100);
-
       verifyTimer = setTimeout(() => {
-        clearTimers();
-        progressFill.style.width = "100%";
+        verifyTimer = null;
         setLoadingState(false);
 
         const record = DEMO_RECORDS[sn] || {
           salesDestination: country,
-          importerName: "Jinko Solar PVT LTD",
-          productionDate: "2026-03-15",
-          deliveryDate: "2026-04-04",
+          salesDestinationZh: countryZh,
+          importerName: "Mesol (Pvt) Ltd",
+          productionDate: "2026-07-01",
+          deliveryDate: "2026-08-12",
           product: "JKM585N-72HL4-BDV",
-          level: "A+ Grade",
-          result: "Jinko Product"
+          level: "Class A",
+          levelZh: "A级",
+          result: "Jinko Product",
+          resultZh: "晶科出品"
         };
 
-        document.getElementById("warrantyText").textContent =
-          `The product(s) in association with the serial number(s) you inquired about are eligible for Jinko Solar's warranty and after-sales services within the ${country} and the sales region this country located. Beyond this area, the warranty and after-sales service will not be available.`;
-
+        // English rows
         document.getElementById("resCountryEntered").textContent = country;
         document.getElementById("resSalesDest").textContent = record.salesDestination;
         document.getElementById("resImporter").textContent = record.importerName;
@@ -579,16 +612,29 @@
         document.getElementById("resLevel").textContent = record.level;
         document.getElementById("resResult").textContent = record.result;
 
+        // Chinese rows
+        document.getElementById("resZhCountryEntered").textContent = countryZh;
+        document.getElementById("resZhSalesDest").textContent = record.salesDestinationZh;
+        document.getElementById("resZhImporter").textContent = record.importerName;
+        document.getElementById("resZhProdDate").textContent = record.productionDate;
+        document.getElementById("resZhDelivDate").textContent = record.deliveryDate;
+        document.getElementById("resZhSN").textContent = sn;
+        document.getElementById("resZhProduct").textContent = record.product;
+        document.getElementById("resZhLevel").textContent = record.levelZh;
+        document.getElementById("resZhResult").textContent = record.resultZh;
+
         formView.classList.add("hidden");
         resultView.classList.remove("hidden");
       }, VERIFY_DELAY_MS);
     });
 
     backBtn.addEventListener("click", () => {
-      clearTimers();
+      if (verifyTimer) {
+        clearTimeout(verifyTimer);
+        verifyTimer = null;
+      }
       setLoadingState(false);
       errorMsg.textContent = "";
-      progressFill.style.width = "0%";
       resultView.classList.add("hidden");
       formView.classList.remove("hidden");
       codeInput.value = "";
