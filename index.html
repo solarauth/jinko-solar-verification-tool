@@ -6,7 +6,7 @@
   <title>SEARCH PRODUCT SN/组件查询</title>
   <link rel="icon" type="image/svg+xml" href="https://cs.jinkosolar.com/app/favicon.ico" />
   <style>
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -187,8 +187,13 @@
       transition: opacity 0.2s ease;
     }
 
-    .action-btn:hover {
+    .action-btn:hover:not(:disabled) {
       opacity: 0.92;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
     }
 
     /* Error message */
@@ -198,6 +203,52 @@
       font-size: 13px;
       color: #d93025;
       min-height: 18px;
+    }
+
+    /* Live Processing Box */
+    .processing-box {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .spinner {
+      width: 26px;
+      height: 26px;
+      border: 3px solid #e4ece6;
+      border-top-color: #278846;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .processing-status {
+      font-size: 13px;
+      color: #278846;
+      font-weight: 500;
+      min-height: 18px;
+    }
+
+    .progress-track {
+      width: 100%;
+      max-width: 300px;
+      height: 4px;
+      background-color: #e4ece6;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #278846, #64b196);
+      border-radius: 99px;
+      transition: width 0.1s linear;
     }
 
     /* Results View */
@@ -235,13 +286,6 @@
       color: #222222;
       text-align: right;
       word-break: break-all;
-    }
-
-    .demo-note {
-      margin-top: 16px;
-      text-align: center;
-      font-size: 12px;
-      color: #8c939d;
     }
 
     @media (max-width: 600px) {
@@ -306,16 +350,16 @@
 
         <div class="field">
           <input
-  type="text"
-  id="serialNumber"
-  inputmode="text"
-  pattern="[A-Za-z0-9]{10,20}"
-  minlength="10"
-  maxlength="20"
-  title="Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols)."
-  placeholder="Please scan or enter the SN/请扫描或输入组件条码"
-  required
-/>
+            type="text"
+            id="serialNumber"
+            inputmode="text"
+            pattern="[A-Za-z0-9]{10,20}"
+            minlength="10"
+            maxlength="20"
+            title="Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols)."
+            placeholder="Please scan or enter the SN/请扫描或输入组件条码"
+            required
+          />
         </div>
 
         <div class="field">
@@ -330,10 +374,19 @@
         </div>
 
         <div class="btn-wrap">
-          <button type="submit" class="action-btn">Verify/查询</button>
+          <button type="submit" class="action-btn" id="submitBtn">Verify/查询</button>
         </div>
 
         <div class="message" id="errorMsg" role="status" aria-live="polite"></div>
+
+        <!-- Live Processing Indicator -->
+        <div class="processing-box hidden" id="processingBox" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <div class="processing-status" id="processingStatus">Connecting to verification server...</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
       </form>
     </div>
 
@@ -401,6 +454,14 @@
       }
     };
 
+    const VERIFY_DELAY_MS = 5000;
+    const PROCESSING_STEPS = [
+      "Connecting to verification server...",
+      "Checking serial number database...",
+      "Validating warranty region...",
+      "Retrieving product details..."
+    ];
+
     const formView = document.getElementById("formView");
     const resultView = document.getElementById("resultView");
     const captchaEl = document.getElementById("captchaCode");
@@ -408,15 +469,41 @@
     const snInput = document.getElementById("serialNumber");
     const codeInput = document.getElementById("codeInput");
     const form = document.getElementById("verifyForm");
+    const submitBtn = document.getElementById("submitBtn");
     const errorMsg = document.getElementById("errorMsg");
+    const processingBox = document.getElementById("processingBox");
+    const processingStatus = document.getElementById("processingStatus");
+    const progressFill = document.getElementById("progressFill");
     const backBtn = document.getElementById("backBtn");
+
+    let verifyTimer = null;
+    let progressInterval = null;
 
     function refreshCaptcha() {
       captchaEl.textContent = Math.floor(1000 + Math.random() * 9000).toString();
     }
 
-    captchaEl.addEventListener("click", refreshCaptcha);
+    function setLoadingState(isLoading) {
+      submitBtn.disabled = isLoading;
+      countrySelect.disabled = isLoading;
+      snInput.disabled = isLoading;
+      codeInput.disabled = isLoading;
+      submitBtn.textContent = isLoading ? "Processing..." : "Verify/查询";
+      processingBox.classList.toggle("hidden", !isLoading);
+    }
 
+    function clearTimers() {
+      if (verifyTimer) {
+        clearTimeout(verifyTimer);
+        verifyTimer = null;
+      }
+      if (progressInterval) {
+        clearInterval(progressInterval);
+        progressInterval = null;
+      }
+    }
+
+    captchaEl.addEventListener("click", refreshCaptcha);
     countrySelect.addEventListener("change", refreshCaptcha);
 
     snInput.addEventListener("input", () => {
@@ -426,16 +513,18 @@
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
+      if (verifyTimer) return;
+
       const country = countrySelect.value;
       const sn = snInput.value.trim();
       const enteredCode = codeInput.value.trim();
       const expectedCode = captchaEl.textContent.trim();
 
       if (!/^[A-Za-z0-9]{10,20}$/.test(sn)) {
-  errorMsg.textContent = "Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols).";
-  snInput.focus();
-  return;
-}
+        errorMsg.textContent = "Serial number must contain 10 to 20 letters and/or digits (no spaces or symbols).";
+        snInput.focus();
+        return;
+      }
 
       if (enteredCode !== expectedCode) {
         errorMsg.textContent = "Verification code does not match. A new code has been generated.";
@@ -445,35 +534,61 @@
       }
 
       errorMsg.textContent = "";
+      progressFill.style.width = "0%";
+      processingStatus.textContent = PROCESSING_STEPS[0];
+      setLoadingState(true);
 
-      const record = DEMO_RECORDS[sn] || {
-        salesDestination: country,
-        importerName: "Jinko Solar PVT LTD",
-        productionDate: "2026-03-15",
-        deliveryDate: "2026-04-04",
-        product: "JKM585N-72HL4-BDV",
-        level: "A+ Grade",
-        result: "Jinko Product"
-      };
+      const startTime = Date.now();
+      progressInterval = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        const pct = Math.min(100, (elapsed / VERIFY_DELAY_MS) * 100);
+        progressFill.style.width = `${pct}%`;
 
-      document.getElementById("warrantyText").textContent =
-        `The product(s) in association with the serial number(s) you inquired about are eligible for Jinko Solar's warranty and after-sales services within the ${country} and the sales region this country located. Beyond this area, the warranty and after-sales service will not be available.`;
+        const stepIndex = Math.min(
+          PROCESSING_STEPS.length - 1,
+          Math.floor((elapsed / VERIFY_DELAY_MS) * PROCESSING_STEPS.length)
+        );
+        processingStatus.textContent = PROCESSING_STEPS[stepIndex];
+      }, 100);
 
-      document.getElementById("resCountryEntered").textContent = country;
-      document.getElementById("resSalesDest").textContent = record.salesDestination;
-      document.getElementById("resImporter").textContent = record.importerName;
-      document.getElementById("resProdDate").textContent = record.productionDate;
-      document.getElementById("resDelivDate").textContent = record.deliveryDate;
-      document.getElementById("resSN").textContent = sn;
-      document.getElementById("resProduct").textContent = record.product;
-      document.getElementById("resLevel").textContent = record.level;
-      document.getElementById("resResult").textContent = record.result;
+      verifyTimer = setTimeout(() => {
+        clearTimers();
+        progressFill.style.width = "100%";
+        setLoadingState(false);
 
-      formView.classList.add("hidden");
-      resultView.classList.remove("hidden");
+        const record = DEMO_RECORDS[sn] || {
+          salesDestination: country,
+          importerName: "Jinko Solar PVT LTD",
+          productionDate: "2026-03-15",
+          deliveryDate: "2026-04-04",
+          product: "JKM585N-72HL4-BDV",
+          level: "A+ Grade",
+          result: "Jinko Product"
+        };
+
+        document.getElementById("warrantyText").textContent =
+          `The product(s) in association with the serial number(s) you inquired about are eligible for Jinko Solar's warranty and after-sales services within the ${country} and the sales region this country located. Beyond this area, the warranty and after-sales service will not be available.`;
+
+        document.getElementById("resCountryEntered").textContent = country;
+        document.getElementById("resSalesDest").textContent = record.salesDestination;
+        document.getElementById("resImporter").textContent = record.importerName;
+        document.getElementById("resProdDate").textContent = record.productionDate;
+        document.getElementById("resDelivDate").textContent = record.deliveryDate;
+        document.getElementById("resSN").textContent = sn;
+        document.getElementById("resProduct").textContent = record.product;
+        document.getElementById("resLevel").textContent = record.level;
+        document.getElementById("resResult").textContent = record.result;
+
+        formView.classList.add("hidden");
+        resultView.classList.remove("hidden");
+      }, VERIFY_DELAY_MS);
     });
 
     backBtn.addEventListener("click", () => {
+      clearTimers();
+      setLoadingState(false);
+      errorMsg.textContent = "";
+      progressFill.style.width = "0%";
       resultView.classList.add("hidden");
       formView.classList.remove("hidden");
       codeInput.value = "";
